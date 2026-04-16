@@ -1,5 +1,4 @@
-
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,13 +8,12 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
-  Animated,
   Alert,
   SafeAreaView,
   StatusBar,
   Platform,
 } from "react-native";
-import * as ImagePicker from "expo-image-picker"; // or react-native-image-picker
+import * as ImagePicker from "expo-image-picker";
 import {
   getKycStatus,
   submitPan,
@@ -23,23 +21,24 @@ import {
   submitBank,
   submitAddress,
   submitSelfie,
-} from "./kycApi";
+} from "../api/kycApi";
 
 const C = {
-  bg: "#0A0A0F",
-  card: "#13131A",
-  cardBorder: "#1E1E2E",
-  primary: "#6C63FF",
-  primaryLight: "#8B85FF",
-  accent: "#00E5A0",
-  danger: "#FF4D6D",
-  warn: "#FFB547",
-  text: "#FFFFFF",
-  textSub: "#8B8BA7",
-  textMuted: "#4A4A6A",
-  inputBg: "#1A1A2E",
-  inputBorder: "#2A2A42",
-  success: "#00E5A0",
+  bg: "#FAF6F1",
+  card: "#FFFFFF",
+  cardBorder: "#E8DDD5",
+  primary: "#E67E22",
+  primaryLight: "#F0A050",
+  accent: "#302222",
+  danger: "#C0392B",
+  warn: "#E67E22",
+  text: "#302222",
+  textSub: "#666666",
+  textMuted: "#999999",
+  inputBg: "#F5EFE8",
+  inputBorder: "#DDD0C5",
+  success: "#27AE60",
+  btnDark: "#333333",
 };
 
 const STEPS = [
@@ -85,13 +84,11 @@ const pickImage = async (useCamera = false) => {
 };
 
 export default function KycScreen({ navigation }) {
-  const [view, setView] = useState("loading"); // "loading" | "status" | "form"
+  const [view, setView] = useState("loading");
   const [kycData, setKycData] = useState(null);
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(30)).current;
 
   const [files, setFiles] = useState({
     pan: null,
@@ -115,7 +112,6 @@ export default function KycScreen({ navigation }) {
     postalCode: "",
   });
 
-  // ── Fetch Status on Mount ──
   useEffect(() => {
     fetchStatus();
   }, []);
@@ -124,95 +120,94 @@ export default function KycScreen({ navigation }) {
     try {
       const data = await getKycStatus();
       setKycData(data);
-      setView("status");
     } catch (_) {
       setKycData(null);
-      setView("status");
     }
-    animateIn();
-  };
-
-  const animateIn = () => {
-    fadeAnim.setValue(0);
-    slideAnim.setValue(30);
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-      Animated.spring(slideAnim, { toValue: 0, tension: 80, friction: 12, useNativeDriver: true }),
-    ]).launch?.() || Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
-      Animated.spring(slideAnim, { toValue: 0, tension: 80, friction: 12, useNativeDriver: true }),
-    ]).start();
-  };
-
-  const animateStep = () => {
-    fadeAnim.setValue(0);
-    slideAnim.setValue(20);
-    Animated.parallel([
-      Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
-      Animated.spring(slideAnim, { toValue: 0, tension: 100, friction: 14, useNativeDriver: true }),
-    ]).start();
+    setView("status");
   };
 
   const nextStep = (n) => {
     setError("");
     setStep(n);
-    animateStep();
   };
 
+  // Fixed: reads status from both axios-style (err.response.status) and plain errors (err.status)
   const handleError = (err, fallbackStep) => {
-    const msg = err?.message || "Something went wrong.";
-    if (err?.status === 500 || err?.status === 0 || msg.toLowerCase().includes("already")) {
+    const msg =
+      err?.response?.data?.message ||
+      err?.response?.data?.error ||
+      err?.message ||
+      "Something went wrong.";
+    const status = err?.response?.status ?? err?.status ?? 0;
+
+    if (status === 0 || status === 500 || msg.toLowerCase().includes("already")) {
       nextStep(fallbackStep);
     } else {
       setError(msg);
     }
   };
 
-  // ════════════════════════════════════════════════════════════
-  //  SUBMIT HANDLERS
-  // ════════════════════════════════════════════════════════════
+  // ── SUBMIT HANDLERS ──
   const handlePan = async () => {
-    if (!form.panNumber || form.panNumber.length < 10) return setError("Valid PAN number required");
+    if (!form.panNumber || form.panNumber.length < 10)
+      return setError("Valid PAN number required");
     if (!files.pan) return setError("Please upload PAN photo");
     setLoading(true);
     try {
       await submitPan(form.panNumber, files.pan);
       nextStep(2);
-    } catch (err) { handleError(err, 2); }
-    finally { setLoading(false); }
+    } catch (err) {
+      handleError(err, 2);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAadhaar = async () => {
-    if (!form.aadhaarNumber || form.aadhaarNumber.length < 12) return setError("Valid 12-digit Aadhaar required");
-    if (!files.aadhaarFront || !files.aadhaarBack) return setError("Upload both sides of Aadhaar");
+    if (!form.aadhaarNumber || form.aadhaarNumber.length < 12)
+      return setError("Valid 12-digit Aadhaar required");
+    if (!files.aadhaarFront || !files.aadhaarBack)
+      return setError("Upload both sides of Aadhaar");
     setLoading(true);
     try {
       await submitAadhaar(form.aadhaarNumber, files.aadhaarFront, files.aadhaarBack);
       nextStep(3);
-    } catch (err) { handleError(err, 3); }
-    finally { setLoading(false); }
+    } catch (err) {
+      handleError(err, 3);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleBank = async () => {
-    if (form.accountNumber !== form.reAccountNumber) return setError("Account numbers do not match");
-    if (!form.accountNumber || !form.ifscCode || !form.bankName || !form.accountHolderName) return setError("Fill all bank details");
+    if (form.accountNumber !== form.reAccountNumber)
+      return setError("Account numbers do not match");
+    if (!form.accountNumber || !form.ifscCode || !form.bankName || !form.accountHolderName)
+      return setError("Fill all bank details");
     if (!files.bankProof) return setError("Upload bank proof (passbook/cheque)");
     setLoading(true);
     try {
       await submitBank(form, files.bankProof);
       nextStep(4);
-    } catch (err) { handleError(err, 4); }
-    finally { setLoading(false); }
+    } catch (err) {
+      handleError(err, 4);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleAddress = async () => {
-    if (!form.street || !form.city || !form.state || !form.postalCode) return setError("Fill all address fields");
+    if (!form.street || !form.city || !form.state || !form.postalCode)
+      return setError("Fill all address fields");
     setLoading(true);
     try {
       await submitAddress(form);
       nextStep(5);
-    } catch (err) { handleError(err, 5); }
-    finally { setLoading(false); }
+    } catch (err) {
+      handleError(err, 5);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSelfie = async () => {
@@ -223,14 +218,16 @@ export default function KycScreen({ navigation }) {
       await fetchStatus();
       setView("status");
     } catch (err) {
-      if (!err?.status || err?.status === 500) {
+      const status = err?.response?.status ?? err?.status ?? 0;
+      if (!status || status === 500) {
         await fetchStatus();
         setView("status");
       } else {
-        setError(err?.message || "Selfie upload failed.");
+        setError(err?.response?.data?.message || err?.message || "Selfie upload failed.");
       }
+    } finally {
+      setLoading(false);
     }
-    finally { setLoading(false); }
   };
 
   const pickFile = async (key, useCamera = false) => {
@@ -238,19 +235,19 @@ export default function KycScreen({ navigation }) {
     if (img) setFiles((prev) => ({ ...prev, [key]: img }));
   };
 
-  // ── Render ──
   if (view === "loading") return <LoadingView />;
-  if (view === "status") return (
-    <KycStatusView
-      kyc={kycData}
-      onApply={() => { setView("form"); setStep(1); animateIn(); }}
-      onBack={() => navigation?.goBack()}
-    />
-  );
+  if (view === "status")
+    return (
+      <KycStatusView
+        kyc={kycData}
+        onApply={() => { setView("form"); setStep(1); setError(""); }}
+        onBack={() => navigation?.goBack()}
+      />
+    );
 
   return (
     <SafeAreaView style={s.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+      <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
       <ScrollView
         style={s.scroll}
         contentContainerStyle={s.scrollContent}
@@ -274,16 +271,12 @@ export default function KycScreen({ navigation }) {
             return (
               <React.Fragment key={st.id}>
                 <View style={s.stepItem}>
-                  <View style={[
-                    s.stepCircle,
-                    done && s.stepDone,
-                    active && s.stepActive,
-                  ]}>
+                  <View style={[s.stepCircle, done && s.stepDone, active && s.stepActive]}>
                     <Text style={[s.stepIcon, (done || active) && { fontSize: 14 }]}>
                       {done ? "✓" : st.icon}
                     </Text>
                   </View>
-                  <Text style={[s.stepLabel, active && { color: C.primary }, done && { color: C.accent }]}>
+                  <Text style={[s.stepLabel, active && { color: C.primary }, done && { color: C.success }]}>
                     {st.label}
                   </Text>
                 </View>
@@ -296,7 +289,7 @@ export default function KycScreen({ navigation }) {
         </View>
 
         {/* Step Card */}
-        <Animated.View style={[s.card, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+        <View style={s.card}>
           <View style={s.stepHeader}>
             <View style={s.stepNumBadge}>
               <Text style={s.stepNumText}>Step {step}/5</Text>
@@ -310,7 +303,7 @@ export default function KycScreen({ navigation }) {
             </View>
           ) : null}
 
-          {/* ── STEP 1: PAN ── */}
+          {/* STEP 1: PAN */}
           {step === 1 && (
             <View style={s.formWrap}>
               <StyledInput
@@ -330,7 +323,7 @@ export default function KycScreen({ navigation }) {
             </View>
           )}
 
-          {/* ── STEP 2: AADHAAR ── */}
+          {/* STEP 2: AADHAAR */}
           {step === 2 && (
             <View style={s.formWrap}>
               <StyledInput
@@ -361,14 +354,38 @@ export default function KycScreen({ navigation }) {
             </View>
           )}
 
-          {/* ── STEP 3: BANK ── */}
+          {/* STEP 3: BANK */}
           {step === 3 && (
             <View style={s.formWrap}>
-              <StyledInput placeholder="Account Holder Name" value={form.accountHolderName} onChangeText={(t) => setForm({ ...form, accountHolderName: t })} />
-              <StyledInput placeholder="Bank Name" value={form.bankName} onChangeText={(t) => setForm({ ...form, bankName: t })} />
-              <StyledInput placeholder="Account Number" value={form.accountNumber} onChangeText={(t) => setForm({ ...form, accountNumber: t })} secureTextEntry keyboardType="numeric" />
-              <StyledInput placeholder="Re-enter Account Number" value={form.reAccountNumber} onChangeText={(t) => setForm({ ...form, reAccountNumber: t })} keyboardType="numeric" />
-              <StyledInput placeholder="IFSC Code" value={form.ifscCode} onChangeText={(t) => setForm({ ...form, ifscCode: t.toUpperCase() })} autoCapitalize="characters" />
+              <StyledInput
+                placeholder="Account Holder Name"
+                value={form.accountHolderName}
+                onChangeText={(t) => setForm({ ...form, accountHolderName: t })}
+              />
+              <StyledInput
+                placeholder="Bank Name"
+                value={form.bankName}
+                onChangeText={(t) => setForm({ ...form, bankName: t })}
+              />
+              <StyledInput
+                placeholder="Account Number"
+                value={form.accountNumber}
+                onChangeText={(t) => setForm({ ...form, accountNumber: t })}
+                secureTextEntry
+                keyboardType="numeric"
+              />
+              <StyledInput
+                placeholder="Re-enter Account Number"
+                value={form.reAccountNumber}
+                onChangeText={(t) => setForm({ ...form, reAccountNumber: t })}
+                keyboardType="numeric"
+              />
+              <StyledInput
+                placeholder="IFSC Code"
+                value={form.ifscCode}
+                onChangeText={(t) => setForm({ ...form, ifscCode: t.toUpperCase() })}
+                autoCapitalize="characters"
+              />
               <ImageUploadBox
                 label="Passbook / Cheque"
                 file={files.bankProof}
@@ -379,25 +396,43 @@ export default function KycScreen({ navigation }) {
             </View>
           )}
 
-          {/* ── STEP 4: ADDRESS ── */}
+          {/* STEP 4: ADDRESS */}
           {step === 4 && (
             <View style={s.formWrap}>
-              <StyledInput placeholder="Street / Area" value={form.street} onChangeText={(t) => setForm({ ...form, street: t })} />
+              <StyledInput
+                placeholder="Street / Area"
+                value={form.street}
+                onChangeText={(t) => setForm({ ...form, street: t })}
+              />
               <View style={s.row}>
                 <View style={{ flex: 1 }}>
-                  <StyledInput placeholder="City" value={form.city} onChangeText={(t) => setForm({ ...form, city: t })} />
+                  <StyledInput
+                    placeholder="City"
+                    value={form.city}
+                    onChangeText={(t) => setForm({ ...form, city: t })}
+                  />
                 </View>
                 <View style={{ width: 12 }} />
                 <View style={{ flex: 1 }}>
-                  <StyledInput placeholder="Pincode" value={form.postalCode} onChangeText={(t) => setForm({ ...form, postalCode: t })} keyboardType="numeric" maxLength={6} />
+                  <StyledInput
+                    placeholder="Pincode"
+                    value={form.postalCode}
+                    onChangeText={(t) => setForm({ ...form, postalCode: t })}
+                    keyboardType="numeric"
+                    maxLength={6}
+                  />
                 </View>
               </View>
-              <StyledInput placeholder="State" value={form.state} onChangeText={(t) => setForm({ ...form, state: t })} />
+              <StyledInput
+                placeholder="State"
+                value={form.state}
+                onChangeText={(t) => setForm({ ...form, state: t })}
+              />
               <PrimaryBtn title="Continue" onPress={handleAddress} loading={loading} />
             </View>
           )}
 
-          {/* ── STEP 5: SELFIE ── */}
+          {/* STEP 5: SELFIE */}
           {step === 5 && (
             <View style={s.formWrap}>
               <View style={s.selfieWrap}>
@@ -415,14 +450,17 @@ export default function KycScreen({ navigation }) {
                   <Text style={s.imgBtnText}>📁 Gallery</Text>
                 </TouchableOpacity>
                 <View style={{ width: 12 }} />
-                <TouchableOpacity style={[s.imgBtn, s.imgBtnAccent, { flex: 1 }]} onPress={() => pickFile("selfie", true)}>
-                  <Text style={[s.imgBtnText, { color: C.bg }]}>📷 Camera</Text>
+                <TouchableOpacity
+                  style={[s.imgBtn, s.imgBtnAccent, { flex: 1 }]}
+                  onPress={() => pickFile("selfie", true)}
+                >
+                  <Text style={[s.imgBtnText, { color: C.card }]}>📷 Camera</Text>
                 </TouchableOpacity>
               </View>
               <PrimaryBtn title="Submit KYC" onPress={handleSelfie} loading={loading} accent />
             </View>
           )}
-        </Animated.View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -432,15 +470,10 @@ export default function KycScreen({ navigation }) {
 //  KYC STATUS VIEW
 // ════════════════════════════════════════════════════════════
 function KycStatusView({ kyc, onApply, onBack }) {
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(fadeAnim, { toValue: 1, duration: 500, useNativeDriver: true }).start();
-  }, []);
-
   const STATUS_MAP = {
-    Verified: { emoji: "✅", label: "Verified", color: C.accent, bg: "#00E5A015" },
-    Pending:  { emoji: "⏳", label: "Pending Review", color: C.warn, bg: "#FFB54715" },
-    Rejected: { emoji: "❌", label: "Rejected", color: C.danger, bg: "#FF4D6D15" },
+    Verified: { emoji: "✅", label: "Verified", color: C.success, bg: "#27AE6015" },
+    Pending:  { emoji: "⏳", label: "Pending Review", color: C.warn, bg: "#E67E2215" },
+    Rejected: { emoji: "❌", label: "Rejected", color: C.danger, bg: "#C0392B15" },
   };
 
   const cfg = STATUS_MAP[kyc?.status] || STATUS_MAP.Pending;
@@ -454,7 +487,7 @@ function KycStatusView({ kyc, onApply, onBack }) {
 
   return (
     <SafeAreaView style={s.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+      <StatusBar barStyle="dark-content" backgroundColor={C.bg} />
       <ScrollView contentContainerStyle={s.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={s.header}>
           <TouchableOpacity onPress={onBack} style={s.backBtn}>
@@ -464,63 +497,62 @@ function KycStatusView({ kyc, onApply, onBack }) {
           <View style={{ width: 40 }} />
         </View>
 
-        <Animated.View style={{ opacity: fadeAnim }}>
-          {/* Status Hero */}
-          {kyc ? (
-            <>
-              <View style={[s.statusHero, { backgroundColor: cfg.bg }]}>
-                <Text style={{ fontSize: 56 }}>{cfg.emoji}</Text>
-                <Text style={[s.statusLabel, { color: cfg.color }]}>{cfg.label}</Text>
-                {kyc.remarks ? (
-                  <Text style={s.statusRemark}>Reason: {kyc.remarks}</Text>
-                ) : null}
-              </View>
-
-              {/* Steps */}
-              <View style={s.card}>
-                <Text style={s.sectionTitle}>Verification Steps</Text>
-                {steps.map((st) => {
-                  const done = kyc.steps?.[st.key]?.status === "Verified";
-                  return (
-                    <View key={st.key} style={[s.statusStepRow, done ? s.statusStepDone : s.statusStepPending]}>
-                      <Text style={{ fontSize: 18 }}>{done ? "✅" : "⏳"}</Text>
-                      <View style={{ flex: 1, marginLeft: 12 }}>
-                        <Text style={s.statusStepLabel}>{st.label}</Text>
-                        <Text style={[s.statusStepSub, { color: done ? C.accent : C.warn }]}>
-                          {kyc.steps?.[st.key]?.status || "Not Submitted"}
-                        </Text>
-                      </View>
-                      {!done && (
-                        <TouchableOpacity onPress={onApply} style={s.miniBtn}>
-                          <Text style={s.miniBtnText}>Verify</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  );
-                })}
-              </View>
-
-              {kyc.status !== "Verified" && (
-                <TouchableOpacity style={[s.primaryBtn, { margin: 20 }]} onPress={onApply}>
-                  <Text style={s.primaryBtnText}>Update Documents</Text>
-                </TouchableOpacity>
-              )}
-            </>
-          ) : (
-            <View style={s.emptyState}>
-              <Text style={{ fontSize: 64, marginBottom: 16 }}>🔐</Text>
-              <Text style={s.emptyTitle}>KYC Not Started</Text>
-              <Text style={s.emptyText}>Complete KYC to unlock all features</Text>
-              <TouchableOpacity style={[s.primaryBtn, { marginTop: 24, width: "100%" }]} onPress={onApply}>
-                <Text style={s.primaryBtnText}>Start KYC</Text>
-              </TouchableOpacity>
+        {kyc ? (
+          <>
+            <View style={[s.statusHero, { backgroundColor: cfg.bg }]}>
+              <Text style={{ fontSize: 56 }}>{cfg.emoji}</Text>
+              <Text style={[s.statusLabel, { color: cfg.color }]}>{cfg.label}</Text>
+              {kyc.remarks ? (
+                <Text style={s.statusRemark}>Reason: {kyc.remarks}</Text>
+              ) : null}
             </View>
-          )}
 
-          <TouchableOpacity style={[s.ghostBtn, { margin: 20, marginTop: 0 }]} onPress={onBack}>
-            <Text style={s.ghostBtnText}>← Back to Dashboard</Text>
-          </TouchableOpacity>
-        </Animated.View>
+            <View style={s.card}>
+              <Text style={s.sectionTitle}>Verification Steps</Text>
+              {steps.map((st) => {
+                const done = kyc.steps?.[st.key]?.status === "Verified";
+                return (
+                  <View
+                    key={st.key}
+                    style={[s.statusStepRow, done ? s.statusStepDone : s.statusStepPending]}
+                  >
+                    <Text style={{ fontSize: 18 }}>{done ? "✅" : "⏳"}</Text>
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={s.statusStepLabel}>{st.label}</Text>
+                      <Text style={[s.statusStepSub, { color: done ? C.success : C.warn }]}>
+                        {kyc.steps?.[st.key]?.status || "Not Submitted"}
+                      </Text>
+                    </View>
+                    {!done && (
+                      <TouchableOpacity onPress={onApply} style={s.miniBtn}>
+                        <Text style={s.miniBtnText}>Verify</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+
+            {kyc.status !== "Verified" && (
+              <TouchableOpacity style={[s.primaryBtn, { margin: 20 }]} onPress={onApply}>
+                <Text style={s.primaryBtnText}>Update Documents</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        ) : (
+          <View style={s.emptyState}>
+            <Text style={{ fontSize: 64, marginBottom: 16 }}>🔐</Text>
+            <Text style={s.emptyTitle}>KYC Not Started</Text>
+            <Text style={s.emptyText}>Complete KYC to unlock all features</Text>
+            <TouchableOpacity style={[s.primaryBtn, { marginTop: 24, width: "100%" }]} onPress={onApply}>
+              <Text style={s.primaryBtnText}>Start KYC</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        <TouchableOpacity style={[s.ghostBtn, { margin: 20, marginTop: 0 }]} onPress={onBack}>
+          <Text style={s.ghostBtnText}>← Back to Dashboard</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -529,7 +561,6 @@ function KycStatusView({ kyc, onApply, onBack }) {
 // ════════════════════════════════════════════════════════════
 //  REUSABLE COMPONENTS
 // ════════════════════════════════════════════════════════════
-
 function LoadingView() {
   return (
     <SafeAreaView style={[s.safe, s.center]}>
@@ -582,25 +613,21 @@ function PrimaryBtn({ title, onPress, loading, accent }) {
       activeOpacity={0.85}
     >
       {loading ? (
-        <ActivityIndicator color={accent ? C.bg : C.text} />
+        <ActivityIndicator color={C.card} />
       ) : (
-        <Text style={[s.primaryBtnText, accent && { color: C.bg }]}>{title}</Text>
+        <Text style={s.primaryBtnText}>{title}</Text>
       )}
     </TouchableOpacity>
   );
 }
 
-// ── Helpers ──
-const getStepTitle = (step) => {
-  const titles = {
-    1: "PAN Verification",
-    2: "Aadhaar Verification",
-    3: "Bank Account Link",
-    4: "Address Details",
-    5: "Selfie Verification",
-  };
-  return titles[step];
-};
+const getStepTitle = (step) => ({
+  1: "PAN Verification",
+  2: "Aadhaar Verification",
+  3: "Bank Account Link",
+  4: "Address Details",
+  5: "Selfie Verification",
+}[step]);
 
 // ════════════════════════════════════════════════════════════
 //  STYLES
@@ -611,13 +638,12 @@ const s = StyleSheet.create({
   scrollContent: { paddingBottom: 40 },
   center: { alignItems: "center", justifyContent: "center" },
 
-  // Header
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === "android" ? 16 : 8,
+    paddingTop: Platform.OS === "android" ? 46 : 8,
     paddingBottom: 16,
   },
   headerTitle: {
@@ -638,7 +664,6 @@ const s = StyleSheet.create({
   },
   backBtnText: { color: C.text, fontSize: 18 },
 
-  // Stepper
   stepperWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -656,14 +681,18 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stepActive: { borderColor: C.primary, backgroundColor: C.primary + "22" },
-  stepDone: { borderColor: C.accent, backgroundColor: C.accent },
+  stepActive: { borderColor: C.primary, backgroundColor: "#E67E2220" },
+  stepDone: { borderColor: C.success, backgroundColor: C.success },
   stepIcon: { fontSize: 16 },
-  stepLabel: { color: C.textMuted, fontSize: 9, fontWeight: "700", textTransform: "uppercase" },
+  stepLabel: {
+    color: C.textMuted,
+    fontSize: 9,
+    fontWeight: "700",
+    textTransform: "uppercase",
+  },
   stepLine: { flex: 1, height: 2, backgroundColor: C.cardBorder, marginBottom: 14 },
-  stepLineDone: { backgroundColor: C.accent },
+  stepLineDone: { backgroundColor: C.success },
 
-  // Card
   card: {
     backgroundColor: C.card,
     borderRadius: 28,
@@ -672,15 +701,15 @@ const s = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: C.cardBorder,
-    shadowColor: C.primary,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 8,
+    shadowColor: "#302222",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 4,
   },
   stepHeader: { marginBottom: 20 },
   stepNumBadge: {
-    backgroundColor: C.primary + "22",
+    backgroundColor: "#E67E2220",
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -690,7 +719,6 @@ const s = StyleSheet.create({
   stepNumText: { color: C.primary, fontSize: 11, fontWeight: "800" },
   stepTitle: { color: C.text, fontSize: 22, fontWeight: "900", letterSpacing: -0.5 },
 
-  // Form
   formWrap: { gap: 12 },
   input: {
     backgroundColor: C.inputBg,
@@ -704,7 +732,6 @@ const s = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "flex-start" },
 
-  // Upload
   uploadBox: {
     backgroundColor: C.inputBg,
     borderWidth: 1.5,
@@ -732,7 +759,6 @@ const s = StyleSheet.create({
   uploadBtnCam: { borderColor: C.primary },
   uploadBtnText: { color: C.text, fontSize: 10, fontWeight: "700" },
 
-  // Buttons
   primaryBtn: {
     backgroundColor: C.primary,
     borderRadius: 16,
@@ -741,12 +767,12 @@ const s = StyleSheet.create({
     marginTop: 4,
     shadowColor: C.primary,
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 6,
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  primaryBtnText: { color: C.text, fontSize: 15, fontWeight: "900", letterSpacing: 0.5 },
-  accentBtn: { backgroundColor: C.accent },
+  primaryBtnText: { color: C.card, fontSize: 15, fontWeight: "900", letterSpacing: 0.5 },
+  accentBtn: { backgroundColor: C.btnDark },
   ghostBtn: {
     borderWidth: 1,
     borderColor: C.cardBorder,
@@ -756,22 +782,17 @@ const s = StyleSheet.create({
   },
   ghostBtnText: { color: C.textSub, fontSize: 14, fontWeight: "700" },
 
-  // Error
   errorBox: {
-    backgroundColor: C.danger + "15",
+    backgroundColor: "#C0392B15",
     borderWidth: 1,
-    borderColor: C.danger + "40",
+    borderColor: "#C0392B40",
     borderRadius: 12,
     padding: 12,
     marginBottom: 12,
   },
   errorText: { color: C.danger, fontSize: 13, fontWeight: "700" },
 
-  // Selfie
-  selfieWrap: {
-    alignItems: "center",
-    marginBottom: 12,
-  },
+  selfieWrap: { alignItems: "center", marginBottom: 12 },
   selfiePreview: {
     width: 140,
     height: 140,
@@ -800,10 +821,9 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
   },
-  imgBtnAccent: { backgroundColor: C.accent, borderColor: C.accent },
+  imgBtnAccent: { backgroundColor: C.btnDark, borderColor: C.btnDark },
   imgBtnText: { color: C.text, fontSize: 13, fontWeight: "800" },
 
-  // Status View
   statusHero: {
     margin: 16,
     borderRadius: 24,
@@ -824,8 +844,8 @@ const s = StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
   },
-  statusStepDone: { backgroundColor: C.accent + "10", borderColor: C.accent + "30" },
-  statusStepPending: { backgroundColor: C.warn + "10", borderColor: C.warn + "30" },
+  statusStepDone: { backgroundColor: "#27AE6010", borderColor: "#27AE6030" },
+  statusStepPending: { backgroundColor: "#E67E2210", borderColor: "#E67E2230" },
   statusStepLabel: { color: C.text, fontSize: 14, fontWeight: "700" },
   statusStepSub: { fontSize: 11, fontWeight: "600", marginTop: 2 },
   miniBtn: {
@@ -834,9 +854,8 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  miniBtnText: { color: C.text, fontSize: 11, fontWeight: "800" },
+  miniBtnText: { color: C.card, fontSize: 11, fontWeight: "800" },
 
-  // Empty State
   emptyState: {
     margin: 20,
     padding: 32,
@@ -848,6 +867,5 @@ const s = StyleSheet.create({
   },
   emptyTitle: { color: C.text, fontSize: 22, fontWeight: "900", marginBottom: 8 },
   emptyText: { color: C.textSub, fontSize: 14, textAlign: "center" },
-
   textSub: { color: C.textSub, fontSize: 14 },
 });

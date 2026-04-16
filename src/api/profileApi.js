@@ -10,7 +10,7 @@ const getAuthHeader = () => ({
 // 👤 Get Profile
 export const getProfile = async () => {
   try {
-    const res = await client.get("/api/v1/user/details", getAuthHeader());
+    const res = await client.get("/user/details", getAuthHeader());
     return res?.data?.data || res?.data;
   } catch (error) {
     console.log("❌ Profile Fetch Error:", error?.response?.data || error.message);
@@ -22,7 +22,7 @@ export const getProfile = async () => {
 export const updateProfile = async (payload) => {
   try {
     const res = await client.patch(
-      "/api/v1/user/details",
+      "/user/details",
       payload,
       getAuthHeader()
     );
@@ -37,7 +37,7 @@ export const updateProfile = async (payload) => {
 export const verifyEmail = async (email) => {
   try {
     const res = await client.post(
-      "/api/v1/auth/init-verify-email",
+      "/init-verify-email",
       { email },
       getAuthHeader()
     );
@@ -51,8 +51,8 @@ export const verifyEmail = async (email) => {
 // 🔄 Refresh Token
 export const refreshToken = async (refreshToken) => {
   try {
-    const res = await client.post(
-      "/api/v1/auth/refresh",
+    const res = await calient.post(
+      "/refresh",
       { refreshToken },
       getAuthHeader()
     );

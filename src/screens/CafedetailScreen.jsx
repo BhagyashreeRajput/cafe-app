@@ -326,12 +326,14 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 16,
-    marginRight: 10,
+    marginRight: 20,
+    marginBottom:50
   },
 
   bottomBar: {
     padding: 16,
     backgroundColor: "#fff",
+    marginBottom:50
   },
 
   btn: {

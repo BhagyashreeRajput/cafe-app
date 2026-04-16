@@ -83,10 +83,10 @@ const handleSendOtp = async () => {
   };
 
   // ================= VERIFY OTP =================
- const handleVerifyOtp = async () => {
+const handleVerifyOtp = async () => {
   const finalOtp = otp.join("");
 
-   if (finalOtp.length < 6) { // ✅ change to 6
+  if (finalOtp.length < 6) {
     setError("Enter complete 6-digit OTP");
     return;
   }
@@ -95,17 +95,37 @@ const handleSendOtp = async () => {
     setLoading(true);
     setError("");
 
-    const formattedPhone = `+91${phone}`; // ✅ FIX
+    const formattedPhone = `+91${phone}`;
+
     console.log("📤 Verifying:", formattedPhone, finalOtp);
 
     const res = await verifyOtp(formattedPhone, finalOtp);
 
+    console.log("✅ FULL RESPONSE:", res.data);
+
+    // ✅ EXTRACT DATA
+    const { accessToken, refreshToken, user } = res.data.data;
+
+    console.log("🔑 ACCESS TOKEN:", accessToken);
+    console.log("🔁 REFRESH TOKEN:", refreshToken);
+    console.log("👤 USER:", user);
+
+    // ✅ SAVE IN ASYNC STORAGE
+    await AsyncStorage.setItem("token", accessToken);
+    await AsyncStorage.setItem("refreshToken", refreshToken);
+    await AsyncStorage.setItem("user", JSON.stringify(user));
+
+    // ✅ OPTIONAL (fast access)
+    global.token = accessToken;
+
+    console.log("💾 TOKEN SAVED SUCCESS");
+
+    // 🚀 NAVIGATE
     router.replace("/home");
+
   } catch (err) {
     console.log("❌ Verify OTP Error:", err?.response?.data);
-    setError(
-      err?.response?.data?.message || "Invalid OTP"
-    );
+    setError(err?.response?.data?.message || "Invalid OTP");
   } finally {
     setLoading(false);
   }
